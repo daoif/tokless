@@ -6,6 +6,7 @@ const { spawnSync } = require('child_process');
 const pkg = require('../package.json');
 const { parseCliArgs, runInstall, runUninstall } = require('../install');
 const { parseSliceTarget, sliceSymbol } = require('../lib/slice');
+const { isPermissionError } = require('../lib/skeleton');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
@@ -148,12 +149,18 @@ function runSliceSubcommand(args) {
     } else {
       console.log(res.formatted);
     }
+    if (res.skipped && res.skipped.rootDenied) {
+      console.error(
+        `[tokless] Permission denied reading directory (EACCES/EPERM): ${res.root || parsed.filePath}`
+      );
+      process.exit(3);
+    }
     if (!res.found) {
       process.exit(2);
     }
   } catch (err) {
     console.error(`[tokless] ${err.message}`);
-    process.exit(1);
+    process.exit(isPermissionError(err) ? 3 : 1);
   }
 }
 
